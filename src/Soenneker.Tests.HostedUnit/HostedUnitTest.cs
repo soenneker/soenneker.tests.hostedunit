@@ -20,15 +20,13 @@ public abstract class HostedUnitTest : UnitTest, IHostedUnitTest
 
     public AsyncServiceScope? Scope { get; private set; }
 
-    private readonly Lazy<IBackgroundQueue> _backgroundQueue;
+    private Lazy<IBackgroundQueue>? _backgroundQueue;
 
     protected HostedUnitTest(UnitTestHost host) : base(host.AutoFaker, enableLogging: false)
     {
         Host = host ?? throw new ArgumentNullException(nameof(host));
 
         LazyLogger = new Lazy<ILogger<LoggingTest>>(() => Resolve<ILogger<HostedUnitTest>>(scoped: true), LazyThreadSafetyMode.ExecutionAndPublication);
-
-        _backgroundQueue = new Lazy<IBackgroundQueue>(() => Resolve<IBackgroundQueue>(), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     public T Resolve<T>(bool scoped = false) where T : notnull
@@ -48,7 +46,10 @@ public abstract class HostedUnitTest : UnitTest, IHostedUnitTest
 
     public ValueTask WaitOnQueueToEmpty(CancellationToken cancellationToken = default)
     {
-        return _backgroundQueue.Value.WaitUntilEmpty(cancellationToken);
+        Lazy<IBackgroundQueue> queue = Volatile.Read(ref _backgroundQueue) ??
+            LazyInitializer.EnsureInitialized(ref _backgroundQueue, () => new Lazy<IBackgroundQueue>(() => Resolve<IBackgroundQueue>()));
+
+        return queue.Value.WaitUntilEmpty(cancellationToken);
     }
 
     public override async ValueTask DisposeAsync()
