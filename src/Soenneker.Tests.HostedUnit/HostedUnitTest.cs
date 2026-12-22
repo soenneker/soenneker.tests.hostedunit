@@ -46,12 +46,8 @@ public abstract class HostedUnitTest : UnitTest, IHostedUnitTest
 
     public ValueTask WaitOnQueueToEmpty(CancellationToken cancellationToken = default)
     {
-        Lazy<IBackgroundQueue>? queue = Volatile.Read(ref _backgroundQueue);
-        if (queue is null)
-        {
-            var candidate = new Lazy<IBackgroundQueue>(() => Resolve<IBackgroundQueue>());
-            queue = Interlocked.CompareExchange(ref _backgroundQueue, candidate, null) ?? candidate;
-        }
+        Lazy<IBackgroundQueue> queue = Volatile.Read(ref _backgroundQueue) ??
+            LazyInitializer.EnsureInitialized(ref _backgroundQueue, () => new Lazy<IBackgroundQueue>(() => Resolve<IBackgroundQueue>()));
 
         return queue.Value.WaitUntilEmpty(cancellationToken);
     }
